@@ -25,7 +25,7 @@ export function buildSecurityHeaders(isDev: boolean): SecurityHeader[] {
     "default-src 'self'",
     // Next.js bootstraps with an inline script; HMR in dev additionally needs
     // eval. Production carries inline-only.
-    `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+    `script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com${isDev ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
     // A7: images come from this origin only, plus the two inline schemes the
     // UI itself produces (data: URI favicon/exports, blob: object-URL

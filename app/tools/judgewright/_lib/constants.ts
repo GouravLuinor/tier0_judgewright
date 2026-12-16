@@ -214,6 +214,9 @@ export const DECLARED_ORIGINS: readonly string[] = [
   "'self'",
   "https://*.supabase.co",
   "wss://*.supabase.co",
+  // Cloudflare Web Analytics beacon (cookieless page views, injected at the
+  // edge for the whole norai.tech zone). It never sees app payloads.
+  "https://cloudflareinsights.com",
 ];
 
 /** Copy shown by the status strip while the optional diagnosis stays idle. */

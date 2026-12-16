@@ -188,7 +188,9 @@ describe("connect-src vs DECLARED_ORIGINS (the zero-egress contract)", () => {
     expect(origins).toContain("wss://*.supabase.co");
     // The diagnosis panel is gone from the UI, so its origin is not allowed.
     expect(origins).not.toContain("https://openrouter.ai");
-    // Nothing else — no CDN, no analytics, no fonts origin.
+    // Cloudflare Web Analytics (page views only) is the one analytics origin.
+    expect(origins).toContain("https://cloudflareinsights.com");
+    // Nothing else — no CDN, no fonts origin.
     expect(origins).toEqual([...DECLARED_ORIGINS]);
   });
 
