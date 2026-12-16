@@ -9,7 +9,7 @@ set -euo pipefail
 [ -f .deploy.env ] && . ./.deploy.env
 
 VPS="${DEPLOY_TARGET:?Set DEPLOY_TARGET (e.g. in .deploy.env), e.g. deploy@your-server}"
-KEY="${DEPLOY_KEY:-${HOME}/.ssh/id_ed25519}"
+KEY="${DEPLOY_KEY:-${HOME}/.ssh/norai_deploy_ed25519}"
 TARGET_DIR="/var/www/judge"
 PM2_NAME="judge-norai"
 PORT=3005
@@ -23,23 +23,23 @@ fi
 
 ssh_vps() { ssh -i "${KEY}" -o IdentitiesOnly=yes "${VPS}" "$@"; }
 
-echo "=== 1. Backup to /root/deploy-backups ==="
-ssh_vps "mkdir -p /root/deploy-backups && tar --exclude=node_modules --exclude=.next -czf /root/deploy-backups/judge-\$(date +%Y%m%d-%H%M).tgz -C /var/www judge"
+echo "=== 1. Backup to /home/deploy/deploy-backups ==="
+ssh_vps "mkdir -p /home/deploy/deploy-backups && tar --exclude=node_modules --exclude=.next -czf /home/deploy/deploy-backups/judge-\$(date +%Y%m%d-%H%M).tgz -C /var/www judge"
 
-echo "=== 2. Sync code (the server's .env.local is never touched) ==="
-rsync -az --delete --chown=deploy:deploy \
-  --exclude='node_modules' --exclude='.next' --exclude='.git' --exclude='.env.local' --exclude='.deploy.env' \
+echo "=== 2. Sync code (server .env* files are never touched) ==="
+rsync -az --delete \
+  --exclude='node_modules' --exclude='.next' --exclude='.git' --exclude='.env*' --exclude='.deploy.env' \
   --exclude='.impeccable' --exclude='test-results' --exclude='coverage' \
   -e "ssh -i ${KEY} -o IdentitiesOnly=yes" \
   ./ "${VPS}:${TARGET_DIR}/"
 
 echo "=== 3. Build as deploy, then restart ${PM2_NAME} ==="
-ssh_vps "su - deploy -c 'cd ${TARGET_DIR} && npm ci --no-audit --no-fund && npm run build'"
-ssh_vps "su - deploy -c 'pm2 restart ${PM2_NAME} || (cd ${TARGET_DIR} && pm2 start ecosystem.config.cjs); pm2 save'"
+ssh_vps "cd ${TARGET_DIR} && npm ci --no-audit --no-fund && npm run build"
+ssh_vps "pm2 restart ${PM2_NAME} || (cd ${TARGET_DIR} && pm2 start ecosystem.config.cjs); pm2 save"
 
 echo "=== 4. Verify ==="
 sleep 3
 ssh_vps "curl -fsS -o /dev/null -w 'local :${PORT} -> %{http_code}\n' http://127.0.0.1:${PORT}/tools/judgewright"
 curl -fsS -o /dev/null -w "${URL} -> %{http_code}\n" "${URL}/tools/judgewright"
-echo "deploy crontab (expect only the feed-fetch line):"
-ssh_vps "crontab -l -u deploy"
+echo "deploy crontab:"
+ssh_vps "crontab -l || true"
