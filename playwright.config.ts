@@ -3,12 +3,11 @@ import { defineConfig, devices } from "@playwright/test";
 /**
  * Judgewright Playwright config — reconciled to the real production runtime.
  *
- * Production serves the STANDALONE build (`node .next/standalone/server.js`,
- * port 3005) under PM2 as `judge-norai`, reverse-proxied to judge.norai.tech.
- * So the webServer builds once and then boots THAT SAME standalone server with
- * its static/public assets staged in — exactly what the Dockerfile does — so
- * e2e exercises the shipped artifact (CSP, worker packaging, hydration), not a
- * loose dev server.
+ * Production is a static export (out/) served by Cloudflare Workers static
+ * assets. So the webServer builds the export and serves it with Cloudflare's
+ * own runtime (`wrangler dev`, scripts/serve-static.sh), with the same
+ * _headers and _redirects production uses — e2e exercises the shipped
+ * artifact (CSP, worker packaging, hydration), not a loose dev server.
  *
  * The Supabase env keys are pinned EMPTY below, which is the default state of
  * the tool: `isSupabaseConfigured` is false, the auth path is a no-op, and no
@@ -18,9 +17,9 @@ import { defineConfig, devices } from "@playwright/test";
  * Overrides for local iteration only:
  *   - PW_DEV=1            → boot `next dev` instead (fast to start, but slow
  *                          first-compile here; use for quick debugging).
- *   - reuseExistingServer → if a 3005 server (dev or prod) is already up it is
- *     adopted, so `npm run start && npm run test:e2e` runs the production
- *     build with near-zero overhead.
+ *   - reuseExistingServer → if a 3005 server is already up it is adopted, so
+ *     `sh scripts/serve-static.sh` in one terminal and `npm run test:e2e` in
+ *     another runs against the production build with near-zero overhead.
  */
 export default defineConfig({
   testDir: "./e2e",
@@ -44,12 +43,11 @@ export default defineConfig({
     },
   ],
   webServer: {
-    // Boots the real standalone artifact (scripts/serve-standalone.sh stages
-    // public/ + .next/static and `exec`s node server.js, so Playwright's own
-    // child is the server — nothing is left orphaned on port 3005 to be
-    // re-adopted as a stale binary by the next run). PW_DEV=1 swaps to the dev
-    // server for quick local debugging.
-    command: process.env.PW_DEV ? "npm run dev" : "sh scripts/serve-standalone.sh",
+    // Boots the real static artifact (scripts/serve-static.sh builds out/ and
+    // `exec`s wrangler dev, so Playwright's own child is the server — nothing
+    // is left orphaned on port 3005 to be re-adopted as a stale build by the
+    // next run). PW_DEV=1 swaps to the dev server for quick local debugging.
+    command: process.env.PW_DEV ? "npm run dev" : "sh scripts/serve-static.sh",
     url: "http://127.0.0.1:3005",
     // Pinned empty so the auth path is a genuine no-op during e2e (AC-20).
     env: {

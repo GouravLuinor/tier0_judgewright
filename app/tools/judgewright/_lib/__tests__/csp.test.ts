@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
 import nextConfig from "../../../../../next.config";
+import {
+  buildSecurityHeaders,
+  cloudflareHeadersFile,
+  EXTENSIONLESS_PNGS,
+  UTF8_TEXT_FILES,
+  securityHeaders as currentSecurityHeaders,
+} from "../../../../../security-headers";
 import { DECLARED_ORIGINS } from "../constants";
 
 /**
@@ -10,11 +17,8 @@ import { DECLARED_ORIGINS } from "../constants";
  * its own origin on the default path.
  */
 async function securityHeaders() {
-  const headers = await nextConfig.headers?.();
   return new Map(
-    (headers ?? []).flatMap((entry) =>
-      entry.headers.map((header) => [header.key, header.value] as const)
-    )
+    currentSecurityHeaders.map((header) => [header.key, header.value] as const)
   );
 }
 
@@ -54,9 +58,9 @@ describe("shipped security headers", () => {
     );
   });
 
-  it("declares no powered-by header and standalone output", () => {
+  it("declares no powered-by header and static export output", () => {
     expect(nextConfig.poweredByHeader).toBe(false);
-    expect(nextConfig.output).toBe("standalone");
+    expect(nextConfig.output).toBe("export");
     expect(nextConfig.typescript?.ignoreBuildErrors).toBe(false);
   });
 
@@ -193,5 +197,65 @@ describe("connect-src vs DECLARED_ORIGINS (the zero-egress contract)", () => {
     // and the request guard observes nothing beyond the app origin.
     const { AUTO_DIAGNOSIS_ENABLED } = await import("../constants");
     expect(AUTO_DIAGNOSIS_ENABLED).toBe(false);
+  });
+});
+
+/**
+ * Production has no Node server: Cloudflare serves out/_headers, written by
+ * scripts/write-cf-headers.ts from cloudflareHeadersFile(buildSecurityHeaders(false)).
+ * These pin that file to the same header set the rest of this suite checks.
+ */
+describe("Cloudflare _headers file (what production serves)", () => {
+  const shipped = buildSecurityHeaders(false);
+  const file = cloudflareHeadersFile(shipped);
+  const lines = file.split("\n");
+
+  it("never ships 'unsafe-eval'", () => {
+    expect(file).not.toContain("unsafe-eval");
+  });
+
+  it("puts every security header on every path", () => {
+    expect(lines[0]).toBe("/*");
+    for (const { key, value } of shipped) {
+      expect(lines).toContain(`  ${key}: ${value}`);
+    }
+  });
+
+  it("matches the dev list apart from 'unsafe-eval'", () => {
+    const dev = buildSecurityHeaders(true).map(({ key, value }) => ({
+      key,
+      value: value.replace(" 'unsafe-eval'", ""),
+    }));
+    expect(dev).toEqual(shipped);
+  });
+
+  it("keeps every line within Cloudflare's 2,000-character limit", () => {
+    for (const line of lines) expect(line.length).toBeLessThanOrEqual(2000);
+  });
+
+  it("caches only content-hashed build files as immutable", () => {
+    const at = lines.indexOf("/_next/static/*");
+    expect(at).toBeGreaterThan(0);
+    expect(lines[at + 1]).toBe(
+      "  Cache-Control: public, max-age=31536000, immutable"
+    );
+    expect(file.match(/immutable/g)).toHaveLength(1);
+  });
+
+  it("types the extensionless favicon and share card as PNG", () => {
+    expect([...EXTENSIONLESS_PNGS]).toEqual(["/icon", "/opengraph-image"]);
+    for (const path of EXTENSIONLESS_PNGS) {
+      const at = lines.indexOf(path);
+      expect(at, `no _headers rule for ${path}`).toBeGreaterThan(0);
+      expect(lines[at + 1]).toBe("  Content-Type: image/png");
+    }
+  });
+
+  it("declares UTF-8 on the plain-text files", () => {
+    for (const path of UTF8_TEXT_FILES) {
+      const at = lines.indexOf(path);
+      expect(at, `no _headers rule for ${path}`).toBeGreaterThan(0);
+      expect(lines[at + 1]).toBe("  Content-Type: text/plain; charset=utf-8");
+    }
   });
 });

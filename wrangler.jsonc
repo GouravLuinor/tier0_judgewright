@@ -1,0 +1,21 @@
+// Judgewright on Cloudflare Workers, static assets only: no Worker script runs,
+// so every request is a free static-asset request.
+{
+  "name": "judgewright",
+  "compatibility_date": "2026-11-01",
+  // judge.norai.tech is attached to this Worker as a Custom Domain: Cloudflare
+  // owns its DNS record and certificate. The workers.dev URL stays on as a
+  // preview link.
+  "routes": [{ "pattern": "judge.norai.tech", "custom_domain": true }],
+  "workers_dev": true,
+  "build": {
+    "command": "sh scripts/build-static.sh"
+  },
+  "assets": {
+    "directory": "./out",
+    // /tools/judgewright serves out/tools/judgewright.html.
+    "html_handling": "auto-trailing-slash",
+    // Unknown paths get out/404.html with a 404 status.
+    "not_found_handling": "404-page"
+  }
+}

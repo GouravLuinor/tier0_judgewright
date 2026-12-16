@@ -40,6 +40,8 @@ export function JudgewrightMark({ size }: { size: number }) {
 
 export const size = { width: BASE_SIZE, height: BASE_SIZE };
 export const contentType = "image/png";
+// Rendered once at build: production is a static export (no server).
+export const dynamic = "force-static";
 
 export default function Icon() {
   return new ImageResponse(<JudgewrightMark size={size.width} />, { ...size });

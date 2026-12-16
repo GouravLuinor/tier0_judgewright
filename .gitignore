@@ -17,3 +17,7 @@ playwright-report/
 
 # Local deploy target (server address, SSH key path)
 .deploy.env
+
+# Cloudflare static export and local wrangler state
+out/
+.wrangler/

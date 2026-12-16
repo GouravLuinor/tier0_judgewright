@@ -8,6 +8,8 @@ import { JudgewrightMark } from "./icon";
 export const alt = "Judgewright: calibrate your LLM judge against human labels";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
+// Rendered once at build: production is a static export (no server).
+export const dynamic = "force-static";
 
 const BEZEL = "#1e1e1d";
 const PANEL = "#f8f8f6";
